@@ -1,0 +1,26 @@
+{
+  "log": { "loglevel": "warning" },
+  "inbounds": [
+    { "port": 1080, "listen": "127.0.0.1", "protocol": "socks", "settings": { "udp": false } }
+  ],
+  "outbounds": [
+    {
+      "protocol": "vless",
+      "settings": {
+        "vnext": [
+          {
+            "address": "REPLACE-NAME-XXXX.onrender.com",
+            "port": 443,
+            "users": [ { "id": "REPLACE-XRAY-UUID", "encryption": "none" } ]
+          }
+        ]
+      },
+      "streamSettings": {
+        "network": "ws",
+        "wsSettings": { "path": "/ws" },
+        "security": "tls",
+        "tlsSettings": { "serverName": "REPLACE-NAME-XXXX.onrender.com" }
+      }
+    }
+  ]
+}
