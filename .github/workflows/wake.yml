@@ -1,0 +1,42 @@
+name: wake
+
+on:
+  schedule:
+    # 07:02-00:52 МСК, каждые 10 минут; Render засыпает через 15 минут тишины
+    - cron: "2,12,22,32,42,52 4-21 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: wake
+  cancel-in-progress: false
+
+jobs:
+  wake:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Прогреть сервис
+        env:
+          WAKE_URL: ${{ secrets.WAKE_URL || 'https://hedgehog-nxuz.onrender.com/ws' }}
+        run: |
+          set -u
+          deadline=$((SECONDS + 120))
+          last="нет ответа"
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 30 "$WAKE_URL" || true)
+            code=${code:-000}
+            echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) ${code}"
+            if [ "$code" = "400" ]; then
+              echo "сервис отвечает"
+              exit 0
+            fi
+            case "$code" in
+              000|502|503|504) last=$code ;;
+              *) echo "неожиданный ответ ${code}, ожидался 400"; exit 1 ;;
+            esac
+            sleep 10
+          done
+          echo "сервис не ответил за 120 с (последний ответ: ${last})"
+          exit 1
