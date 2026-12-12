@@ -25,9 +25,11 @@ if [ -n "${XRAY_UUID:-}" ]; then
   add_id "$XRAY_UUID"
 fi
 if [ -n "${XRAY_UUIDS:-}" ]; then
+  # значения из панели часто приезжают с переводом строки и пробелами
+  CLEAN="$(printf '%s' "${XRAY_UUIDS}" | tr -d '[:space:]')"
   OLD_IFS="$IFS"
-  IFS=', '
-  for id in $XRAY_UUIDS; do
+  IFS=','
+  for id in $CLEAN; do
     [ -n "$id" ] && add_id "$id"
   done
   IFS="$OLD_IFS"
