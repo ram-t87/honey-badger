@@ -64,7 +64,15 @@ cat > "$CONFIG" <<JSON
       }
     }
   ],
-  "outbounds": [ { "protocol": "freedom" } ]
+  "routing": {
+    "rules": [
+      { "type": "field", "network": "udp", "outboundTag": "block" }
+    ]
+  },
+  "outbounds": [
+    { "protocol": "freedom", "tag": "direct" },
+    { "protocol": "blackhole", "tag": "block" }
+  ]
 }
 JSON
 chmod 600 "$CONFIG"
