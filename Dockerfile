@@ -11,7 +11,6 @@ RUN apk add --no-cache curl unzip ca-certificates \
 
 ENV PORT=8080
 ENV WS_PATH=/ws
-ENV UUID=00000000-0000-0000-0000-000000000000
 
 COPY entrypoint.sh /entrypoint.sh
 RUN chmod +x /entrypoint.sh
