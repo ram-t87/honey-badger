@@ -2,8 +2,8 @@ name: wake
 
 on:
   schedule:
-    # 07:02-00:52 МСК, каждые 10 минут; Render засыпает через 15 минут тишины
-    - cron: "2,12,22,32,42,52 4-21 * * *"
+    # три прогона в сутки: 07:02-12:56, 13:02-18:56, 19:02-00:56 МСК
+    - cron: "2 4,10,16 * * *"
   workflow_dispatch:
 
 permissions: {}
@@ -15,28 +15,32 @@ concurrency:
 jobs:
   wake:
     runs-on: ubuntu-latest
-    timeout-minutes: 3
+    timeout-minutes: 359
     steps:
-      - name: Прогреть сервис
+      - name: Прогрев окна
         env:
           WAKE_URL: ${{ secrets.WAKE_URL || 'https://hedgehog-nxuz.onrender.com/ws' }}
+          DURATION: "21240"
+          INTERVAL: "540"
         run: |
           set -u
-          deadline=$((SECONDS + 120))
-          last="нет ответа"
-          while [ "$SECONDS" -lt "$deadline" ]; do
+          end=$((SECONDS + DURATION))
+          fails=0
+          while [ "$SECONDS" -lt "$end" ]; do
             code=$(curl -s -o /dev/null -w '%{http_code}' --connect-timeout 5 --max-time 30 "$WAKE_URL" || true)
             code=${code:-000}
             echo "$(date -u +%Y-%m-%dT%H:%M:%SZ) ${code}"
-            if [ "$code" = "400" ]; then
-              echo "сервис отвечает"
-              exit 0
-            fi
             case "$code" in
-              000|502|503|504) last=$code ;;
+              400) fails=0 ;;
+              000|502|503|504) fails=$((fails + 1)) ;;
               *) echo "неожиданный ответ ${code}, ожидался 400"; exit 1 ;;
             esac
-            sleep 10
+            if [ "$fails" -ge 3 ]; then
+              echo "три ответа подряд не 400, прогрев остановлен"
+              exit 1
+            fi
+            left=$((end - SECONDS))
+            [ "$left" -le 0 ] && break
+            if [ "$INTERVAL" -lt "$left" ]; then sleep "$INTERVAL"; else sleep "$left"; fi
           done
-          echo "сервис не ответил за 120 с (последний ответ: ${last})"
-          exit 1
+          echo "окно прогрева закрыто"
