@@ -20,10 +20,16 @@ jobs:
       - name: Прогрев окна
         env:
           WAKE_URL: ${{ secrets.WAKE_URL || 'https://hedgehog-nxuz.onrender.com/ws' }}
+          WAKE_URL_SECRET: ${{ secrets.WAKE_URL }}
+          OWNER_REPO: "ram-t87/honey-badger"
           DURATION: "21240"
           INTERVAL: "540"
         run: |
           set -u
+          if [ "$GITHUB_REPOSITORY" != "$OWNER_REPO" ] && [ -z "$WAKE_URL_SECRET" ]; then
+            echo "это форк: задай секрет WAKE_URL с адресом своего сервиса"
+            exit 1
+          fi
           end=$((SECONDS + DURATION))
           fails=0
           while [ "$SECONDS" -lt "$end" ]; do

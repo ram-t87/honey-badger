@@ -63,68 +63,9 @@ curl -s -o /dev/null -w "%{http_code}\n" --max-time 10 https://api.render.com/gr
 GitVerse он не принимает, форма отвечает «Invalid repository URL». Если ваш код
 лежит на GitVerse, продублируйте его на GitHub.
 
-В корне репозитория должны лежать два файла.
-
-`Dockerfile`:
-
-```dockerfile
-FROM alpine:3.20
-
-ARG XRAY_VERSION=26.11.9
-
-RUN apk add --no-cache curl unzip ca-certificates \
- && curl -fsSL -o /tmp/xray.zip \
-    "https://github.com/XTLS/Xray-core/releases/download/v${XRAY_VERSION}/Xray-linux-64.zip" \
- && unzip -q /tmp/xray.zip -d /usr/local/bin \
- && rm /tmp/xray.zip \
- && chmod +x /usr/local/bin/xray
-
-ENV PORT=8080
-ENV WS_PATH=/ws
-ENV XRAY_UUID=change-me
-
-COPY entrypoint.sh /entrypoint.sh
-RUN chmod +x /entrypoint.sh
-
-EXPOSE 8080
-ENTRYPOINT ["/entrypoint.sh"]
-```
-
-`entrypoint.sh`:
-
-```sh
-#!/bin/sh
-# TLS завершает прокси Render, внутри контейнера обычный ws://.
-set -eu
-
-PORT="${PORT:-8080}"
-WS_PATH="${WS_PATH:-/ws}"
-UUID="${XRAY_UUID:?XRAY_UUID обязателен}"
-
-cat > /etc/xray-server.json <<JSON
-{
-  "log": { "loglevel": "warning" },
-  "inbounds": [
-    {
-      "port": ${PORT},
-      "listen": "0.0.0.0",
-      "protocol": "vless",
-      "settings": {
-        "clients": [ { "id": "${UUID}" } ],
-        "decryption": "none"
-      },
-      "streamSettings": {
-        "network": "ws",
-        "wsSettings": { "path": "${WS_PATH}" }
-      }
-    }
-  ],
-  "outbounds": [ { "protocol": "freedom" } ]
-}
-JSON
-
-exec /usr/local/bin/xray run -config /etc/xray-server.json
-```
+В корне репозитория нужны два файла: `Dockerfile` и `entrypoint.sh`. Берите их
+как есть из этого репозитория, а не переписывайте руками: контейнер собирает
+Render из корня, и правки схемы приходят именно в эти файлы.
 
 Актуальную версию Xray смотреть на странице релизов
 `https://github.com/XTLS/Xray-core/releases`, имя файла для Linux —
