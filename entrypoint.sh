@@ -1,41 +1,50 @@
 #!/bin/sh
 # Xray в режиме VLESS + WebSocket. TLS завершает прокси Render,
 # поэтому внутри контейнера слушаем обычный ws://.
-# Ключи: XRAY_UUIDS (несколько через запятую) или одиночный XRAY_UUID.
+# Ключи: одиночный XRAY_UUID и/или список XRAY_UUIDS через запятую.
+# Конфиг пишется в /tmp: процесс работает не от root.
 set -eu
 
 PORT="${PORT:-8080}"
 WS_PATH="${WS_PATH:-/ws}"
+CONFIG="/tmp/xray-server.json"
 
+LIST=""
+add_id() {
+  case "$1" in
+    ????????-????-????-????-????????????) ;;
+    *) echo "ключ не похож на UUID: $1" >&2; exit 1 ;;
+  esac
+  case " ${LIST} " in
+    *" $1 "*) return 0 ;;
+  esac
+  LIST="${LIST} $1"
+}
+
+if [ -n "${XRAY_UUID:-}" ]; then
+  add_id "$XRAY_UUID"
+fi
 if [ -n "${XRAY_UUIDS:-}" ]; then
-  RAW="$XRAY_UUIDS"
-elif [ -n "${XRAY_UUID:-}" ]; then
-  RAW="$XRAY_UUID"
-else
+  OLD_IFS="$IFS"
+  IFS=', '
+  for id in $XRAY_UUIDS; do
+    [ -n "$id" ] && add_id "$id"
+  done
+  IFS="$OLD_IFS"
+fi
+
+if [ -z "$LIST" ]; then
   echo "нужен XRAY_UUID или XRAY_UUIDS: без ключа контейнер не стартует" >&2
   exit 1
 fi
 
 CLIENTS=""
-OLD_IFS="$IFS"
-IFS=', '
-for id in $RAW; do
-  [ -n "$id" ] || continue
-  case "$id" in
-    ????????-????-????-????-????????????) ;;
-    *) echo "ключ не похож на UUID: ${id}" >&2; exit 1 ;;
-  esac
+for id in $LIST; do
   if [ -n "$CLIENTS" ]; then CLIENTS="${CLIENTS}, "; fi
   CLIENTS="${CLIENTS}{ \"id\": \"${id}\" }"
 done
-IFS="$OLD_IFS"
 
-if [ -z "$CLIENTS" ]; then
-  echo "список ключей пуст" >&2
-  exit 1
-fi
-
-cat > /etc/xray-server.json <<JSON
+cat > "$CONFIG" <<JSON
 {
   "log": { "loglevel": "warning" },
   "inbounds": [
@@ -56,5 +65,6 @@ cat > /etc/xray-server.json <<JSON
   "outbounds": [ { "protocol": "freedom" } ]
 }
 JSON
+chmod 600 "$CONFIG"
 
-exec /usr/local/bin/xray run -config /etc/xray-server.json
+exec /usr/local/bin/xray run -config "$CONFIG"
